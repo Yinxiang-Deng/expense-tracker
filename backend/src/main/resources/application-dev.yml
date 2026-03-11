@@ -1,0 +1,33 @@
+# 开发环境配置 - 使用H2内存数据库
+spring:
+  datasource:
+    url: jdbc:h2:mem:expense_tracker;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: 
+  
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+  
+  jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: true
+  
+  # 禁用Flyway（因为使用H2的auto ddl）
+  flyway:
+    enabled: false
+
+# JWT配置
+jwt:
+  secret: dev-secret-key-for-expense-tracker-application-2024-minimum-256-bits-required-for-hs256
+  expiration: 86400000
+
+# 日志配置
+logging:
+  level:
+    com.expensetracker: DEBUG
+    org.springframework.security: DEBUG

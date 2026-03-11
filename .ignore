@@ -1,0 +1,30 @@
+# Build outputs
+backend/target/
+frontend/dist/
+frontend/node_modules/
+
+# IDE and editor files
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Log files
+*.log
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Docker volumes
+docker/data/
+
+# Temporary files
+*.tmp
+*.temp

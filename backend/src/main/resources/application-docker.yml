@@ -1,0 +1,56 @@
+# ============================================
+# Docker 环境配置
+# 当 SPRING_PROFILES_ACTIVE=docker 时使用此配置
+# ============================================
+
+spring:
+  datasource:
+    # 数据库连接 URL (postgres 是 Docker 网络中的服务名)
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://postgres:5432/expense_tracker}
+    username: ${SPRING_DATASOURCE_USERNAME:expense_user}
+    password: ${SPRING_DATASOURCE_PASSWORD:expense_password}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 5
+      connection-timeout: 30000
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: false
+
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+
+# 服务器配置
+server:
+  port: 8080
+
+# JWT 配置
+jwt:
+  secret: ${JWT_SECRET:your-super-secret-key-for-jwt-token-signing-in-docker-environment}
+  expiration: 86400000
+
+# 日志配置 (Docker 环境使用 JSON 格式便于日志收集)
+logging:
+  level:
+    root: INFO
+    com.expensetracker: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+
+# Actuator 配置 (用于健康检查)
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always

@@ -1,0 +1,127 @@
+# ============================================
+# Docker Compose 配置文件
+# 用于编排 expense-tracker 所有服务
+# ============================================
+# 
+# 使用方法:
+#   启动所有服务:    docker compose up -d --build
+#   查看日志:        docker compose logs -f
+#   停止所有服务:    docker compose down
+#   停止并删除数据:  docker compose down -v
+#
+# ============================================
+
+services:
+  # ==========================================
+  # PostgreSQL 数据库服务
+  # ==========================================
+  postgres:
+    image: postgres:16-alpine
+    container_name: expense-tracker-db
+    environment:
+      POSTGRES_DB: expense_tracker
+      POSTGRES_USER: expense_user
+      POSTGRES_PASSWORD: expense_password
+      TZ: Asia/Shanghai
+    ports:
+      - "5432:5432"
+    volumes:
+      # 数据持久化
+      - postgres_data:/var/lib/postgresql/data
+      # 初始化脚本
+      - ./init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U expense_user -d expense_tracker"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - expense-network
+
+  # ==========================================
+  # 后端服务 (Spring Boot)
+  # ==========================================
+  backend:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    container_name: expense-tracker-backend
+    environment:
+      # Spring 配置
+      SPRING_PROFILES_ACTIVE: docker
+      # 数据库连接 (使用 Docker 内部网络)
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/expense_tracker
+      SPRING_DATASOURCE_USERNAME: expense_user
+      SPRING_DATASOURCE_PASSWORD: expense_password
+      # JWT 密钥 (生产环境应使用更安全的密钥)
+      JWT_SECRET: your-super-secret-key-for-jwt-token-signing
+      # 时区
+      TZ: Asia/Shanghai
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    restart: unless-stopped
+    networks:
+      - expense-network
+
+  # ==========================================
+  # 前端服务 (Angular + Nginx)
+  # ==========================================
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+    container_name: expense-tracker-frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+    networks:
+      - expense-network
+
+  # ==========================================
+  # pgAdmin (可选 - 数据库管理工具)
+  # 启动方式: docker compose --profile tools up -d
+  # ==========================================
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: expense-tracker-pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@example.com
+      PGADMIN_DEFAULT_PASSWORD: admin123
+    ports:
+      - "5050:80"
+    depends_on:
+      - postgres
+    restart: unless-stopped
+    networks:
+      - expense-network
+    profiles:
+      - tools
+
+# ==========================================
+# 数据卷定义
+# ==========================================
+volumes:
+  postgres_data:
+    driver: local
+    name: expense-tracker-postgres-data
+
+# ==========================================
+# 网络定义
+# ==========================================
+networks:
+  expense-network:
+    driver: bridge
+    name: expense-tracker-network
