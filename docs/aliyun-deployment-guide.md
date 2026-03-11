@@ -206,8 +206,29 @@ root@iZ2ze123456:~#
 ```
 
 ### 4.3 安装 Docker
+centOS下安装(https://help.aliyun.com/zh/simple-application-server/use-cases/manually-deploy-docker?spm=5176.smartservice_service_robot_chat_new.0.0.56693a98oC3llf)：
+```bash
+#删除Docker相关源
+sudo rm -f /etc/yum.repos.d/docker*.repo
+#卸载Docker和相关的软件包
+sudo dnf -y remove docker-ce containerd.io docker-ce-rootless-extras docker-buildx-plugin docker-ce-cli docker-compose-plugin
 
-在服务器上执行以下命令：
+#添加Docker软件包源
+sudo wget -O /etc/yum.repos.d/docker-ce.repo http://mirrors.cloud.aliyuncs.com/docker-ce/linux/centos/docker-ce.repo
+sudo sed -i 's|https://mirrors.aliyun.com|http://mirrors.cloud.aliyuncs.com|g' /etc/yum.repos.d/docker-ce.repo
+#Alibaba Cloud Linux3专用的dnf源兼容插件
+sudo dnf -y install dnf-plugin-releasever-adapter --repo alinux3-plus
+
+#安装Docker社区版本，容器运行时containerd.io，以及Docker构建和Compose插件
+sudo dnf -y install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+
+#启动Docker
+sudo systemctl start docker
+#设置Docker守护进程在系统启动时自动启动
+sudo systemctl enable docker
+```
+
+Ubuntu在服务器上执行以下命令：
 
 ```bash
 # 更新系统软件包
@@ -234,15 +255,345 @@ Docker version 24.x.x, build xxxxx
 Docker Compose version v2.x.x
 ```
 
-### 4.4 安装其他工具（可选）
+由于运营商网络原因，从Docker Hub拉取镜像会失败。配置镜像加速器可解决该问题[https://help.aliyun.com/zh/simple-application-server/use-cases/manually-deploy-docker?spm=5176.smartservice_service_robot_chat_new.0.0.56693a98oC3llf]
+```
+sudo mkdir -p /etc/docker
+sudo tee /etc/docker/daemon.json <<-'EOF'
+{
+  "registry-mirrors": ["https://gob2ialr.mirror.aliyuncs.com","https://docker.1ms.run","https://docker.xuanyuan.me","https://docker.m.daocloud.io"]
+}
+EOF
+sudo systemctl daemon-reload
+sudo systemctl restart docker
+```
+
+### 4.4 安装开发环境（手动部署或调试时需要, docker部署不需要）
+
+> 💡 **说明**：如果你只使用 Docker 部署，以下工具**不是必需的**，因为编译构建在 Docker 容器内完成。但如果你需要手动构建、调试或不使用 Docker 部署，则需要安装这些工具。
+
+#### 4.4.1 安装 JDK 17（后端 Spring Boot 需要）
+
+**Ubuntu/Debian:**
+```bash
+# 更新软件包列表
+apt update
+
+# 安装 OpenJDK 17
+apt install openjdk-17-jdk -y
+
+# 验证安装
+java -version
+javac -version
+
+# 设置 JAVA_HOME 环境变量
+echo 'export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64' >> ~/.bashrc
+echo 'export PATH=$JAVA_HOME/bin:$PATH' >> ~/.bashrc
+source ~/.bashrc
+
+# 验证环境变量
+echo $JAVA_HOME
+```
+
+**CentOS/RHEL/Alibaba Cloud Linux:**
+```bash
+# 安装 OpenJDK 17
+yum install java-17-openjdk java-17-openjdk-devel -y
+
+# 或使用 dnf（CentOS 8+/Alibaba Cloud Linux 3）
+dnf install java-17-openjdk java-17-openjdk-devel -y
+
+# 验证安装
+java -version
+javac -version
+
+# 设置 JAVA_HOME 环境变量
+echo 'export JAVA_HOME=/usr/lib/jvm/java-17-openjdk' >> ~/.bashrc
+echo 'export PATH=$JAVA_HOME/bin:$PATH' >> ~/.bashrc
+source ~/.bashrc
+```
+
+预期输出：
+```
+openjdk version "17.0.x" 2024-xx-xx
+OpenJDK Runtime Environment (build 17.0.x+xx)
+OpenJDK 64-Bit Server VM (build 17.0.x+xx, mixed mode, sharing)
+```
+
+#### 4.4.2 安装 Node.js 18+（前端 Angular 需要）
+
+**方法一：使用 NodeSource 仓库（推荐）**
+
+**Ubuntu/Debian:**
+```bash
+# 安装 NodeSource 仓库
+curl -fsSL https://deb.nodesource.com/setup_18.x | bash -
+
+# 安装 Node.js
+apt install nodejs -y
+
+# 验证安装
+node -v
+npm -v
+```
+
+**CentOS/RHEL/Alibaba Cloud Linux:**
+```bash
+# 安装 NodeSource 仓库
+curl -fsSL https://rpm.nodesource.com/setup_18.x | bash -
+
+# 安装 Node.js
+yum install nodejs -y
+
+# 或使用 dnf
+dnf install nodejs -y
+
+# 验证安装
+node -v
+npm -v
+```
+
+**方法二：使用 NVM（Node Version Manager，更灵活）**
 
 ```bash
-# 安装 Git（用于拉取代码）
-apt install git -y
+# 安装 nvm
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.7/install.sh | bash
 
-# 安装常用工具
-apt install vim htop -y
+# 重新加载 shell 配置
+source ~/.bashrc
+
+# 安装 Node.js 18 LTS
+nvm install 18
+
+# 设置默认版本
+nvm alias default 18
+
+# 验证安装
+node -v
+npm -v
 ```
+
+预期输出：
+```
+v18.x.x
+9.x.x 或 10.x.x
+```
+
+#### 4.4.3 安装 Maven 3.9+（后端构建工具）
+
+**Ubuntu/Debian:**
+```bash
+# 方法一：使用 apt（版本可能较旧）
+apt install maven -y
+
+# 方法二：手动安装最新版（推荐）
+# 下载 Maven 3.9.6
+cd /opt
+wget https://dlcdn.apache.org/maven/maven-3/3.9.6/binaries/apache-maven-3.9.6-bin.tar.gz
+
+# 解压
+tar -xzf apache-maven-3.9.6-bin.tar.gz
+
+# 创建软链接
+ln -s /opt/apache-maven-3.9.6 /opt/maven
+
+# 配置环境变量
+echo 'export MAVEN_HOME=/opt/maven' >> ~/.bashrc
+echo 'export PATH=$MAVEN_HOME/bin:$PATH' >> ~/.bashrc
+source ~/.bashrc
+
+# 清理下载文件
+rm apache-maven-3.9.6-bin.tar.gz
+
+# 验证安装
+mvn -version
+```
+
+**CentOS/RHEL/Alibaba Cloud Linux:**
+```bash
+# 方法一：使用 yum/dnf（版本可能较旧）
+yum install maven -y
+
+# 方法二：手动安装最新版（推荐，步骤同上）
+cd /opt
+wget https://dlcdn.apache.org/maven/maven-3/3.9.6/binaries/apache-maven-3.9.6-bin.tar.gz
+tar -xzf apache-maven-3.9.6-bin.tar.gz
+ln -s /opt/apache-maven-3.9.6 /opt/maven
+echo 'export MAVEN_HOME=/opt/maven' >> ~/.bashrc
+echo 'export PATH=$MAVEN_HOME/bin:$PATH' >> ~/.bashrc
+source ~/.bashrc
+rm apache-maven-3.9.6-bin.tar.gz
+mvn -version
+```
+
+预期输出：
+```
+Apache Maven 3.9.6 (bc0240f3c744dd6b6ec2920b3cd08dcc295161ae)
+Maven home: /opt/maven
+Java version: 17.0.x, vendor: Ubuntu, runtime: /usr/lib/jvm/java-17-openjdk-amd64
+```
+
+#### 4.4.4 安装 Git
+
+**Ubuntu/Debian:**
+```bash
+apt install git -y
+git --version
+```
+
+**CentOS/RHEL/Alibaba Cloud Linux:**
+```bash
+yum install git -y
+# 或
+dnf install git -y
+
+git --version
+```
+
+#### 4.4.5 安装其他常用工具
+
+**Ubuntu/Debian:**
+```bash
+# 编辑器和系统监控
+apt install vim htop curl wget unzip -y
+
+# 网络工具
+apt install net-tools -y
+```
+
+**CentOS/RHEL/Alibaba Cloud Linux:**
+```bash
+# 编辑器和系统监控
+yum install vim htop curl wget unzip -y
+
+# 网络工具
+yum install net-tools -y
+```
+
+#### 4.4.6 一键安装脚本
+
+为方便起见，你可以使用以下一键安装脚本：
+
+**Ubuntu/Debian 一键安装:**
+```bash
+#!/bin/bash
+# Ubuntu/Debian 开发环境一键安装脚本
+
+echo "=== 更新系统 ==="
+apt update && apt upgrade -y
+
+echo "=== 安装基础工具 ==="
+apt install -y vim htop curl wget unzip net-tools git
+
+echo "=== 安装 JDK 17 ==="
+apt install -y openjdk-17-jdk
+echo 'export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64' >> ~/.bashrc
+echo 'export PATH=$JAVA_HOME/bin:$PATH' >> ~/.bashrc
+
+echo "=== 安装 Node.js 18 ==="
+curl -fsSL https://deb.nodesource.com/setup_18.x | bash -
+apt install -y nodejs
+
+echo "=== 安装 Maven ==="
+cd /opt
+wget -q https://dlcdn.apache.org/maven/maven-3/3.9.6/binaries/apache-maven-3.9.6-bin.tar.gz
+tar -xzf apache-maven-3.9.6-bin.tar.gz
+ln -s /opt/apache-maven-3.9.6 /opt/maven
+echo 'export MAVEN_HOME=/opt/maven' >> ~/.bashrc
+echo 'export PATH=$MAVEN_HOME/bin:$PATH' >> ~/.bashrc
+rm apache-maven-3.9.6-bin.tar.gz
+
+echo "=== 重新加载环境变量 ==="
+source ~/.bashrc
+
+echo "=== 验证安装 ==="
+java -version
+node -v
+npm -v
+mvn -version
+git --version
+
+echo "=== 安装完成 ==="
+```
+
+将脚本保存为 `setup-dev-env-ubuntu.sh` 并执行：
+```bash
+chmod +x setup-dev-env-ubuntu.sh
+./setup-dev-env-ubuntu.sh
+```
+
+**CentOS/Alibaba Cloud Linux 一键安装:**
+```bash
+#!/bin/bash
+# CentOS/Alibaba Cloud Linux 开发环境一键安装脚本
+
+echo "=== 更新系统 ==="
+yum update -y
+
+echo "=== 安装基础工具 ==="
+yum install -y vim htop curl wget unzip net-tools git
+
+echo "=== 安装 JDK 17 ==="
+yum install -y java-17-openjdk java-17-openjdk-devel
+echo 'export JAVA_HOME=/usr/lib/jvm/java-17-openjdk' >> ~/.bashrc
+echo 'export PATH=$JAVA_HOME/bin:$PATH' >> ~/.bashrc
+
+echo "=== 安装 Node.js 18 ==="
+curl -fsSL https://rpm.nodesource.com/setup_18.x | bash -
+yum install -y nodejs
+
+echo "=== 安装 Maven ==="
+cd /opt
+wget -q https://dlcdn.apache.org/maven/maven-3/3.9.6/binaries/apache-maven-3.9.6-bin.tar.gz
+tar -xzf apache-maven-3.9.6-bin.tar.gz
+ln -s /opt/apache-maven-3.9.6 /opt/maven
+echo 'export MAVEN_HOME=/opt/maven' >> ~/.bashrc
+echo 'export PATH=$MAVEN_HOME/bin:$PATH' >> ~/.bashrc
+rm apache-maven-3.9.6-bin.tar.gz
+
+echo "=== 重新加载环境变量 ==="
+source ~/.bashrc
+
+echo "=== 验证安装 ==="
+java -version
+node -v
+npm -v
+mvn -version
+git --version
+
+echo "=== 安装完成 ==="
+```
+
+将脚本保存为 `setup-dev-env-centos.sh` 并执行：
+```bash
+chmod +x setup-dev-env-centos.sh
+./setup-dev-env-centos.sh
+```
+
+#### 4.4.7 验证所有环境
+
+安装完成后，运行以下命令验证：
+
+```bash
+echo "=== Java ==="
+java -version
+echo $JAVA_HOME
+
+echo "=== Node.js ==="
+node -v
+npm -v
+
+echo "=== Maven ==="
+mvn -version
+
+echo "=== Git ==="
+git --version
+
+echo "=== Docker ==="
+docker --version
+docker compose version
+```
+
+所有工具都显示版本号即表示安装成功。
 
 ---
 

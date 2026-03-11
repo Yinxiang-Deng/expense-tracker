@@ -100,6 +100,8 @@ docker compose up -d --build
 
 这将启动 PostgreSQL 数据库、后端服务和前端服务。
 
+启动后访问: http://localhost
+
 详细说明请参考: [Docker 部署指南](docs/docker-deployment-guide.md)
 
 ### 阿里云部署
@@ -115,6 +117,39 @@ docker compose up -d --build
 ```
 
 详细说明请参考: [阿里云部署指南](docs/aliyun-deployment-guide.md)
+
+### 代码更新
+执行脚本：
+```bash
+. ./update.sh
+```
+
+如果只改了前端
+```bash
+docker compose up -d --build frontend
+```
+如果只改了后端
+```bash
+docker compose up -d --build backend
+```
+
+#### 停止 Docker 服务
+
+```bash
+cd docker
+
+# 停止所有容器（保留数据）
+docker compose down
+
+# 停止所有容器并删除数据卷（清除所有数据）
+docker compose down -v
+
+# 查看容器状态
+docker compose ps
+
+# 查看日志
+docker compose logs -f
+```
 
 ## 文档
 
